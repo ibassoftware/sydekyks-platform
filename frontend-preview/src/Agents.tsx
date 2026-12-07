@@ -2,6 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, Boxes, ChevronRight, CirclePlay, Eraser, FileText, GitBranch, Mail, MessageSquare, Pause, Play, Plus, Radio, Send, Settings2, SlidersHorizontal, UserRound, Users, X, Zap } from 'lucide-react'
 import { AgentSchedule } from './AgentSchedule'
 import { AppCatalog } from './AppCatalog'
+import { OdooLeadConfirmation } from './OdooLeadConfirmation'
+import { OdooBillConfirmation } from './OdooBillConfirmation'
 import { HeroPortraitPicker } from './HeroPortraitPicker'
 import { useWorkspace } from './context'
 import { useChatFiles } from './ChatFiles'
@@ -190,7 +192,7 @@ function Builder({ agent }: { agent: Agent }) {
           <AppCatalog selected={config.catalogSelections ?? []} onChange={items => patch('catalogSelections',items)}
             sshGrant={config.sshBackup} onSshChange={person.role === 'Owner' ? value => patch('sshBackup', value) : undefined}/>
           {person.role === 'Owner' && config.catalogSelections?.some(s => s.kind === 'tools' && !agent.liveAppReads?.includes(s.toolkit + '/' + s.slug)) &&
-            <label><input type="checkbox" checked={grantReads} onChange={event => setGrantReads(event.target.checked)}/> Grant selected read tools when publishing</label>}
+            <label><input type="checkbox" checked={grantReads} onChange={event => setGrantReads(event.target.checked)}/> {config.catalogSelections?.some(s => s.toolkit === 'odoo11' && ['prepare_leads', 'prepare_draft_vendor_bill'].includes(s.slug)) ? 'Grant selected tools when publishing' : 'Grant selected read tools when publishing'}</label>}
           {tenant.connections.length > 0 && <details><summary>Local test controls</summary>
           <Field label="Connected app"><select value={config.connectionId} onChange={event => patch('connectionId', event.target.value)}><option value="">No app</option>{tenant.connections.map(connection => <option key={connection.id} value={connection.id} disabled={connection.status !== 'Connected'}>{connection.app} · {connection.account}{connection.status !== 'Connected' ? ' (revoked)' : ''}</option>)}</select></Field>
           <div className="setting-row"><div><strong>Draft sample replies</strong><p>Every external email waits for a designated reviewer.</p></div><Switch label="Draft sample replies" checked={config.allowDraft} onChange={value => patch('allowDraft', value)}/></div>
@@ -469,6 +471,12 @@ function ChatSession({session}: {session: string}) {
           {message.author === 'agent' ? <AgentReply text={message.text} citations={message.citations}/> : <p>{message.text}</p>}
           {files.cards(byMessage.get(message.id) ?? [])}<CitationList citations={message.citations}/>
           {message.author === 'agent' && message.runId && runs.has(message.runId) && <ChatReview message={message} run={runs.get(message.runId)!}/>}
+          {message.author === 'agent' && message.runId && runs.get(message.runId)?.status === 'Completed' &&
+            runs.get(message.runId)?.analysisSteps?.some(step => step.tool === 'App tool · iBAS · Prepare iBAS leads for confirmation' && step.status === 'Completed') &&
+            <OdooLeadConfirmation workspace={tenant.id} runId={message.runId}/>}
+          {message.author === 'agent' && message.runId && runs.get(message.runId)?.status === 'Completed' &&
+            runs.get(message.runId)?.analysisSteps?.some(step => step.tool === 'App tool · iBAS · Prepare iBAS draft vendor bill for confirmation' && step.status === 'Completed') &&
+            <OdooBillConfirmation workspace={tenant.id} runId={message.runId}/>}
           {message.author === 'agent' && reports.some(report => report.runId === message.runId) && <button className="text-button message-receipt" onClick={() => move('reports', message.runId)}>Mission report<ArrowRight size={14}/></button>}
           {message.runId && runs.has(message.runId) && <button className="text-button message-receipt" onClick={() => move('activity', message.runId)}>Run receipt<ArrowRight size={14}/></button>}</div>
       </article>) : <div className="chat-empty">

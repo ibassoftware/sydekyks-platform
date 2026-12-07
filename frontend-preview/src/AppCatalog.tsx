@@ -7,12 +7,13 @@ import type { CatalogSelection, SshGrant } from './domain'
 import { useSingleFlight } from './interactions'
 import { Button, Field, Notice } from './ui'
 import { SshCatalog } from './SshCatalog'
+import { OdooConnection } from './OdooConnection'
 import './app-catalog.css'
 
 type Kind = CatalogSelection['kind']
-type AppRow = { slug: string; name: string; description: string; logo?: string; tools?: number; triggers?: number; auth?: string[]; delivery?: string; readOnly?: boolean }
+type AppRow = { slug: string; name: string; description: string; logo?: string; tools?: number; triggers?: number; auth?: string[]; delivery?: string; readOnly?: boolean; requiresConfirmation?: boolean }
 type Page = {items: AppRow[]; next: string | null}
-type Connections = {canManage: boolean; enabled: boolean; sshEnabled?: boolean; icypeasConnected?: boolean; items: {slug: string; status: string}[]}
+type Connections = {canManage: boolean; enabled: boolean; sshEnabled?: boolean; icypeasConnected?: boolean; odooAvailable?: boolean; odooConnected?: boolean; canManageOdoo?: boolean; items: {slug: string; status: string}[]}
 type SelectionProps = {selected?: CatalogSelection[]; onChange?: (items: CatalogSelection[]) => void}
 
 const pendingStatuses = ['INITIATED','INITIALIZING','INITIATING','PENDING']
@@ -76,7 +77,7 @@ function CatalogRows({base, query, app, kind, choose, connections, builtin, sele
   return <>
     {!builtin && !rows.length && !loading && !error && <p className="muted" role="status">{app ? 'No ' + kind + ' listed for this app.' : 'No matching apps. Try another name.'}</p>}
     <div className={app ? 'catalog-grid' : 'catalog-rows'}>{builtin}{rows.map(row => {
-      if (!app && row.slug === 'icypeas') return null
+      if (!app && (row.slug === 'icypeas' || row.slug === 'odoo11')) return null
       const selection = app && selected.find(s => s.toolkit === app.slug && s.kind === kind && s.slug === row.slug)
       if (!app) return <button className="list-row" key={row.slug} onClick={() => choose(row)}>
         <AppLogo app={row}/><span className="row-text"><strong>{row.name || row.slug}</strong><small>{[row.tools != null && row.tools + ' tools', row.triggers != null && row.triggers + ' triggers'].filter(Boolean).join(' · ')}</small></span>
@@ -85,7 +86,7 @@ function CatalogRows({base, query, app, kind, choose, connections, builtin, sele
       </button>
       return <article className={'catalog-operation' + (selection ? ' is-selected' : '')} key={row.slug}>
         <h4>{row.name || row.slug}</h4><p>{row.description || row.slug}</p>
-        {onChange && kind === 'tools' && <small>{row.readOnly ? 'Eligible for live read access' : 'Agent execution unavailable'}</small>}
+        {onChange && kind === 'tools' && <small>{row.requiresConfirmation ? 'Requires confirmation in chat' : row.readOnly ? 'Eligible for live read access' : 'Agent execution unavailable'}</small>}
         {onChange && <Button aria-pressed={Boolean(selection)} aria-label={(selection ? 'Remove ' : 'Select ') + row.name}
           disabled={!selection && selected.length >= 50}
           onClick={() => onChange(selection ? selected.filter(item => item !== selection) : [...selected, {toolkit: app.slug, kind, slug:row.slug, name:row.name || row.slug}])}>
@@ -155,6 +156,13 @@ export function AppCatalog({selected = [], onChange, sshGrant, onSshChange}: Sel
     <AppLogo app={icy}/><span className="row-text"><strong>Icypeas</strong><small>Prospecting and email enrichment</small></span>
     {connections && <ConnectionState status={connections.icypeasConnected ? 'ACTIVE' : undefined}/>}<ArrowRight size={16} aria-hidden="true"/>
   </button>
+  const odoo = {slug:'odoo11', name:'iBAS 11', description:'Connect your iBAS or Odoo 11 database with a dedicated integration account.'}
+  const odooMatch = connections?.odooAvailable && search.toLowerCase().split(/\s+/)
+    .every(term => 'ibas odoo 11 crm contacts leads quotes sales opportunities'.includes(term))
+  const odooRow = odooMatch && <button className="list-row" onClick={() => choose(odoo)}>
+    <AppLogo app={odoo}/><span className="row-text"><strong>iBAS 11</strong><small>CRM and sales records</small></span>
+    <ConnectionState status={connections?.odooConnected ? 'ACTIVE' : undefined}/><ArrowRight size={16} aria-hidden="true"/>
+  </button>
   const sshMatch = connections?.sshEnabled && search.toLowerCase().split(/\s+/)
     .every(term => 'ssh server secure shell odoo database offsite backup storage built-in'.includes(term))
   const sshRow = sshMatch ? <button className="list-row" onClick={() => setSshOpen(true)}>
@@ -167,7 +175,8 @@ export function AppCatalog({selected = [], onChange, sshGrant, onSshChange}: Sel
     {sshOpen ? <SshCatalog base={base} grant={sshGrant} onGrant={onSshChange} close={() => setSshOpen(false)}/> : app ? <>
       <div><Button variant="ghost" disabled={flight.busy} onClick={() => choose()}><ArrowLeft size={15}/>All apps</Button></div>
       <div className="panel-heading"><div className="catalog-app-heading"><AppLogo key={app.slug} app={app}/><h3>{app.name || app.slug}</h3></div>{app.description && <p>{app.description}</p>}</div>
-      {app.slug === 'icypeas' ? <div className="catalog-account"><div><strong>Workspace connection</strong>
+      {app.slug === 'odoo11' ? <OdooConnection key={base} base={base} connected={Boolean(connections?.odooConnected)} canManage={Boolean(connections?.canManageOdoo)} onChange={() => setRefresh(value => value + 1)}/> :
+      app.slug === 'icypeas' ? <div className="catalog-account"><div><strong>Workspace connection</strong>
         <p>{connections?.icypeasConnected ? 'Connected by your platform administrator. Select the tools your agent needs.' : 'Ask your platform administrator to connect Icypeas for this workspace.'}</p></div></div> : <>
       <div className="catalog-account">
         <div><strong>Workspace connection</strong><p className="muted">{connections?.canManage ? <ConnectionState status={status}/> : 'Managed by your workspace administrator'}</p></div>
@@ -188,12 +197,12 @@ export function AppCatalog({selected = [], onChange, sshGrant, onSshChange}: Sel
     </> : <>
       {Boolean(connections?.items.length) && <div><h3>Workspace apps</h3><div className="actions">{connections!.items.map(item => <Button key={item.slug} onClick={() => choose({slug:item.slug,name:item.slug,description:'',logo:'https://logos.composio.dev/api/'+encodeURIComponent(item.slug)})}>{item.slug} <ConnectionState status={item.status}/></Button>)}</div></div>}
       <Field label={connections?.sshEnabled ? "Search apps and tools" : "Search apps"}><div className="catalog-search"><Search size={16}/><input type="search" placeholder={connections?.sshEnabled ? "e.g. SSH or Gmail" : "e.g. Icypeas or Gmail"} value={query} maxLength={100} onChange={e => setQuery(e.target.value)}/></div></Field>
-      <CatalogRows key={search} base={base} query={search} kind={kind} choose={choose} connections={connections} builtin={(icyRow || sshRow) ? <>{icyRow}{sshRow}</> : undefined}/>
+      <CatalogRows key={search} base={base} query={search} kind={kind} choose={choose} connections={connections} builtin={(icyRow || sshRow || odooRow) ? <>{icyRow}{odooRow}{sshRow}</> : undefined}/>
     </>}
     {!sshOpen && sshGrant && <div className="setting-row"><div><strong>SSH · Odoo backup</strong><p>Uses the chosen Odoo server and backup storage after publishing.</p></div>
       {onSshChange && <Button onClick={() => onSshChange(undefined)}>Remove SSH tool</Button>}
     </div>}
-    {onChange && selected.length > 0 && <div className="catalog-selections"><h3>Selected for this agent</h3><p className="muted">An owner can publish selected read tools for this agent to use with a connected app. Actions that change data and incoming app triggers require a separate release.</p>
+    {onChange && selected.length > 0 && <div className="catalog-selections"><h3>Selected for this agent</h3><p className="muted">An owner can publish selected reads and preparations. Pending iBAS lead writes require the requester's confirmation in chat.</p>
       {selected.map(item => <div className="setting-row" key={[item.toolkit,item.kind,item.slug].join('/')}><div><strong>{item.name}</strong><p>{item.toolkit} · {item.kind === 'tools' ? 'Tool' : 'Trigger'}</p></div><Button onClick={() => onChange(selected.filter(s => s !== item))} aria-label={'Remove selection ' + item.name}>Remove</Button></div>)}
     </div>}
   </section>

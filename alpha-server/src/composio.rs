@@ -93,6 +93,20 @@ pub async fn page(
         };
         return Ok(Json(json!({"items":items,"next":null})));
     }
+    if q.app == crate::odoo::APP {
+        if !crate::odoo::enabled(&app) {
+            return Err(Error::missing());
+        }
+        let items: Vec<_> = if q.kind == "tools" {
+            crate::odoo::Operation::ALL
+                .into_iter()
+                .map(|op| op.row())
+                .collect()
+        } else {
+            vec![]
+        };
+        return Ok(Json(json!({"items":items,"next":null})));
+    }
     if let Some(page) = app.catalog_cache.get(&q) {
         return Ok(Json(page));
     }
@@ -116,6 +130,7 @@ pub async fn connections(
 ) -> Result<Json<Value>> {
     let actor = actor(&app, &workspace, &headers).await?;
     let icypeas_connected = crate::icypeas::configured(&app, &workspace).await?;
+    let odoo_connected = crate::odoo::configured(&app, &workspace).await?;
     let items: Vec<(String, String)> = if actor.can_connect() {
         sqlx::query_as("SELECT toolkit,status FROM composio_links WHERE workspace=$1 AND status<>'REVOKED' ORDER BY toolkit")
         .bind(&workspace).fetch_all(&app.pool).await?
@@ -123,7 +138,7 @@ pub async fn connections(
         vec![]
     };
     Ok(Json(
-        json!({"icypeasConnected":icypeas_connected,"canManage":actor.can_connect(),"enabled":app.config.composio_apps_enabled,"items":items.into_iter().map(|(slug,status)|json!({"slug":slug,"status":status})).collect::<Vec<_>>()}),
+        json!({"icypeasConnected":icypeas_connected,"canManage":actor.can_connect(),"enabled":app.config.composio_apps_enabled,"odooAvailable":crate::odoo::enabled(&app),"odooConnected":odoo_connected,"canManageOdoo":actor.role == crate::model::Role::Owner && !actor.invited,"items":items.into_iter().map(|(slug,status)|json!({"slug":slug,"status":status})).collect::<Vec<_>>()}),
     ))
 }
 
@@ -151,6 +166,9 @@ async fn manage_app(
         return Err(Error::bad(
             "Your platform administrator manages the Icypeas connection.",
         ));
+    }
+    if slug == crate::odoo::APP {
+        return Err(Error::bad("Manage the iBAS 11 connection in Connections."));
     }
     if !slug_ok(slug) || !matches!(action, "link" | "status" | "revoke") {
         return Err(Error::missing());

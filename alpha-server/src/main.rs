@@ -8,6 +8,7 @@ mod icypeas;
 mod meter;
 mod mission_reports;
 mod model;
+mod odoo;
 mod platform;
 mod price_watch;
 mod provider;
@@ -241,6 +242,7 @@ async fn start() -> anyhow::Result<()> {
     let api = Router::new()
         .merge(platform::router())
         .merge(analysis_files::router())
+        .merge(odoo::router())
         .route("/health", get(|| async { Json(json!({"status":"ok"})) }))
         .route("/ready", get(readiness))
         .route("/auth/login", post(auth::login))

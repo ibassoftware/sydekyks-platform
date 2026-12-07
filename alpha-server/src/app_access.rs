@@ -140,6 +140,42 @@ impl Runtime<'_> {
         walkthrough: bool,
         task: Option<&str>,
     ) -> std::result::Result<AccessCheck, String> {
+        if [crate::odoo::APP, "iBAS", "Odoo 11"]
+            .iter()
+            .any(|name| query.eq_ignore_ascii_case(name))
+        {
+            let mut tx = self
+                .app
+                .pool
+                .begin()
+                .await
+                .map_err(|_| "Workspace unavailable.")?;
+            let (ws, _) = db::load(&mut tx, self.workspace, false)
+                .await
+                .map_err(|_| "Workspace unavailable.")?;
+            let agent = ws.agent(&self.input.agent_id).ok_or("Agent unavailable.")?;
+            tx.commit().await.map_err(|_| "Workspace unavailable.")?;
+            if !crate::odoo::configured(self.app, self.workspace)
+                .await
+                .map_err(|_| "Workspace unavailable.")?
+            {
+                return Ok(AccessCheck::Observation(
+                    "Ask the workspace owner to set up iBAS 11 in Connections.".into(),
+                ));
+            }
+            let allowed: Vec<_> = crate::odoo::Operation::ALL
+                .into_iter()
+                .filter(|op| granted(agent, crate::odoo::APP, op.slug()))
+                .filter(|op| requested.is_none_or(|slug| slug == op.slug()))
+                .map(|op| json!({"tool":op.slug(),"name":op.name(),"input_schema":op.schema()}))
+                .collect();
+            if allowed.is_empty() {
+                return Ok(AccessCheck::Observation("iBAS 11 is connected. The workspace owner can grant the required tools and publish this agent.".into()));
+            }
+            return Ok(AccessCheck::Observation(
+                json!({"app":crate::odoo::APP,"available_tools":allowed,"execute_with":"use_app_tool"}).to_string(),
+            ));
+        }
         if query.eq_ignore_ascii_case(crate::icypeas::APP) {
             let mut tx = self
                 .app
@@ -426,6 +462,9 @@ impl Runtime<'_> {
         if app == crate::icypeas::APP {
             return self.use_icypeas(slug, &args["arguments"]).await;
         }
+        if app == crate::odoo::APP {
+            return self.use_odoo(slug, &args["arguments"]).await;
+        }
         let Some(binding) = self.lookup_binding(app).await? else {
             return Ok(access_help(app, "MISSING", false, self.attempt.actor.role, false).unwrap());
         };
@@ -590,6 +629,97 @@ mod tests {
 }
 
 impl Runtime<'_> {
+    async fn use_odoo(&self, slug: &str, args: &Value) -> std::result::Result<String, End> {
+        let Some(operation) = crate::odoo::Operation::from_slug(slug) else {
+            return Ok("Choose an iBAS tool published for this agent.".into());
+        };
+        let started = Instant::now();
+        self.begin_step(
+            &format!("App tool · iBAS · {}", operation.name()),
+            0,
+            None,
+            vec![],
+        )
+        .await?;
+        let mut tx = self.app.pool.begin().await.map_err(Error::from)?;
+        let (ws, _) = db::load(&mut tx, self.workspace, true).await?;
+        let actor = db::actor(&mut tx, &ws, self.account).await?;
+        let i = self.index(&ws)?;
+        let authorized = ws.agent(&self.input.agent_id).is_some_and(|agent| {
+            agent.can_chat(&actor)
+                && !actor.invited
+                && agent.state == "Active"
+                && agent.current_version == ws.runs[i].version
+                && granted(agent, crate::odoo::APP, slug)
+        });
+        let result = if authorized {
+            match crate::odoo::connection(&mut tx, self.workspace).await? {
+                Some(connection) if operation == crate::odoo::Operation::PrepareLeads => {
+                    if !crate::odoo::enabled(self.app) {
+                        Err(Error::unavailable("This iBAS connector is unavailable."))
+                    } else {
+                        crate::odoo::actions::prepare(
+                            &mut tx,
+                            &ws,
+                            i,
+                            self.account,
+                            connection.revision,
+                            args,
+                        )
+                        .await
+                    }
+                }
+                Some(connection) if operation == crate::odoo::Operation::PrepareDraftBill => {
+                    crate::odoo::bills::prepare(
+                        self.app,
+                        &mut tx,
+                        &ws,
+                        i,
+                        self.account,
+                        &connection,
+                        args,
+                    )
+                    .await
+                }
+                Some(connection) if operation == crate::odoo::Operation::VendorAccount => {
+                    connection
+                        .vendor_account(self.app, self.workspace, args)
+                        .await
+                        .map(|response| response.to_string())
+                }
+                Some(connection) => {
+                    match operation.prepare(args, &ws.timezone, connection.company_id()) {
+                        Ok(request) => connection
+                            .read(self.app, self.workspace, request)
+                            .await
+                            .map(|response| response.to_string()),
+                        Err(error) => Err(error),
+                    }
+                }
+                None => Err(Error::conflict(
+                    "Ask the workspace owner to connect iBAS 11.",
+                )),
+            }
+        } else {
+            Err(Error::forbidden())
+        };
+        tx.commit().await.map_err(Error::from)?;
+        self.receipt(
+            if result.is_ok() {
+                "Completed"
+            } else {
+                "Blocked"
+            },
+            started,
+            None,
+            None,
+            false,
+            &[],
+        )
+        .await?;
+        Ok(result.unwrap_or_else(|error| error.1))
+    }
+
     async fn use_icypeas(&self, slug: &str, args: &Value) -> std::result::Result<String, End> {
         use crate::icypeas::{self, Dispatch, Failure};
         let Some(op) = icypeas::operation(slug) else {

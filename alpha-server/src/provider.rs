@@ -46,6 +46,11 @@ pub struct Config {
     pub composio_auth_configs: std::collections::HashMap<String, String>,
     #[serde(default)]
     pub composio_gmail_auth_config: String,
+    #[serde(default)]
+    pub odoo_allowed_origins: Vec<String>,
+    #[serde(default)]
+    pub odoo_vendor_gl_rules:
+        std::collections::HashMap<String, std::collections::HashMap<String, String>>,
 }
 
 fn allow_connection_setup() -> bool {
