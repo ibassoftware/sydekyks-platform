@@ -1,0 +1,47 @@
+name: sydekyks-mvp
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: sydekyks_mvp
+      POSTGRES_USER: sydekyks_mvp
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set a database password}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "sydekyks_mvp", "-d", "sydekyks_mvp"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [database]
+  app:
+    image: ${APP_IMAGE:?Specify the release image}
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:4182:4181"
+    environment:
+      SYDEKYKS_FOUNDER_EMAIL: ${SYDEKYKS_FOUNDER_EMAIL:-}
+      SYDEKYKS_SMTP_FILE: /run/sydekyks/smtp.json
+      SYDEKYKS_PUBLIC_ORIGIN: https://app.sydekyks.com
+      ALPHA_PORT: "4181"
+      ALPHA_FRONTEND: /srv/frontend
+      ALPHA_LOCAL_FILE: /run/sydekyks/local.json
+      ALPHA_CONFIG_FILE: /run/sydekyks/providers.json
+      ALPHA_DATABASE_URL: postgresql://sydekyks_mvp:${DB_PASSWORD}@db:5432/sydekyks_mvp
+    volumes:
+      - ./settings:/run/sydekyks:ro
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    networks: [database, egress]
+volumes:
+  pgdata:
+networks:
+  database:
+    internal: true
+  egress: {}

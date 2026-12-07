@@ -1,0 +1,18 @@
+.platform-admin { display: grid; gap: 20px; }
+.account-setup { overflow-wrap: anywhere; }
+.platform-admin h2 { margin: 0 0 12px; }
+.platform-admin .platform-row { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; padding: 16px 0; border-top: 1px solid var(--line,#dce1ea); }
+.platform-identity { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
+.platform-amount { min-width: 100px; }
+.platform-row small { display: block; color: var(--muted,#556077); margin-top: 3px; }
+.platform-share { display: flex; align-items: end; gap: 12px; }
+.platform-share > :first-child { flex: 1; min-width: 0; }
+.platform-pair { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+.platform-admin [role=status] svg { vertical-align: middle; }
+@media(max-width:600px) {
+  .platform-pair { grid-template-columns: 1fr; }
+  .platform-row .actions { width:100%; }
+  .platform-share { flex-direction:column; align-items:stretch; }
+}
+
+.platform-admin .page-heading .button { white-space: nowrap; }

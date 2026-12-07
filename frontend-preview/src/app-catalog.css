@@ -1,0 +1,40 @@
+.app-catalog { min-width: 0; }
+.app-catalog h3 { font-size: 16px; overflow-wrap: anywhere; }
+.catalog-search { display:flex; align-items:center; gap:8px; color:var(--muted); }
+.catalog-search input { flex:1; min-width:0; }
+.catalog-rows .list-row { border-bottom:1px solid var(--border); border-radius:0; }
+.catalog-pages, .catalog-account { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+.catalog-pages { justify-content:flex-end; }
+.catalog-pages:empty { display:none; }
+.catalog-account { justify-content:space-between; }
+.catalog-account strong, .catalog-selections strong { font-size:13px; }
+.app-catalog .tabs { margin-bottom:0; }
+.catalog-selections { padding-top:14px; border-top:1px solid var(--border); }
+.catalog-logo { display:inline-grid; place-items:center; flex:0 0 34px; width:34px; height:34px; border-radius:8px; background:#f3f5f8; color:#46516a; font-weight:700; }
+.catalog-logo img { width:24px; height:24px; object-fit:contain; }
+.catalog-app-heading { display:flex; align-items:center; gap:10px; }
+.catalog-state { display:inline-flex; align-items:center; gap:5px; font-size:12px; font-weight:600; white-space:nowrap; }
+.catalog-state.connected { color:#19714d; }
+.catalog-state.disconnected { color:#9b453d; }
+.catalog-state.pending { color:#865411; }
+.catalog-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,225px),1fr)); align-items:stretch; gap:10px; }
+.catalog-operation { display:flex; flex-direction:column; align-items:flex-start; gap:7px; padding:14px; border:1px solid var(--border); border-radius:9px; min-width:0; overflow-wrap:anywhere; }
+.catalog-operation h4 { margin:0; font-size:14px; }
+.catalog-operation p { margin:0; color:var(--muted); font-size:13px; line-height:1.5; }
+.catalog-operation .button { margin-top:auto; }
+.catalog-operation.is-selected { border-color:#9c5a40; background:#fffaf7; }
+.catalog-feedback { color:var(--muted); font-size:13px; }
+.catalog-feedback:empty { display:none; }
+.catalog-pages { min-height:1px; }
+.catalog-pages:empty { display:block; }
+.agent-schedule { border:1px solid var(--border); border-radius:9px; }
+.agent-schedule > summary { display:flex; align-items:center; gap:9px; padding:13px; cursor:pointer; }
+.agent-schedule > summary::after { content:'⌄'; margin-left:auto; }
+.agent-schedule > summary span { font-size:12px; color:var(--muted); }
+.agent-schedule[open] > summary { border-bottom:1px solid var(--border); }
+.schedule-instructions summary { cursor:pointer; }
+.schedule-instructions p { white-space:pre-wrap; overflow-wrap:anywhere; margin:8px 0 0; }
+.schedule-form { padding:14px; }
+.schedule-fields { display:flex; flex-wrap:wrap; gap:12px; }
+.schedule-fields > .field { min-width:150px; flex:1; }
+.ssh-grant-fields { width:100%; }

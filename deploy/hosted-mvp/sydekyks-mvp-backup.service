@@ -1,0 +1,9 @@
+[Unit]
+Description=Encrypted backup of the Sydekyks hosted workspace database and private settings
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+UMask=0077
+ExecStart=/opt/sydekyks-mvp/backup.sh

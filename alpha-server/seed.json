@@ -1,0 +1,669 @@
+[
+  {
+    "id": "northstar",
+    "name": "Northstar Studio",
+    "workspaceEmail": "ops@northstar.example",
+    "timezone": "Europe/Paris",
+    "people": [
+      {
+        "id": "camille",
+        "name": "Camille Reyes",
+        "email": "camille@northstar.example",
+        "role": "Owner",
+        "color": "violet"
+      },
+      {
+        "id": "dina",
+        "name": "Dina Flores",
+        "email": "dina@northstar.example",
+        "role": "Builder",
+        "color": "teal"
+      },
+      {
+        "id": "leo",
+        "name": "Leo Martin",
+        "email": "leo@northstar.example",
+        "role": "Member",
+        "color": "orange"
+      },
+      {
+        "id": "ren",
+        "name": "Ren Valdez",
+        "email": "ren@bridgeworks.example",
+        "role": "Partner",
+        "color": "blue"
+      }
+    ],
+    "agentList": [
+      {
+        "id": "north-atlas",
+        "draft": {
+          "name": "Atlas",
+          "job": "Inbound sales assistant",
+          "instructions": "Read eligible inbound inquiries. Use the sales playbook to identify the next step and cite the passage you used. Draft a concise reply. Ask a teammate to approve every external email.",
+          "template": "sales",
+          "art": "atlas",
+          "sourceIds": [
+            "north-playbook",
+            "north-packages"
+          ],
+          "chatIds": [
+            "camille",
+            "dina",
+            "leo"
+          ],
+          "reviewerIds": [
+            "camille",
+            "leo"
+          ],
+          "connectionId": "north-gmail",
+          "allowDraft": true,
+          "perRun": 350,
+          "monthly": 15000,
+          "dailyReplies": 25,
+          "provider": "managed"
+        },
+        "state": "Active",
+        "currentVersion": 1,
+        "versions": [
+          {
+            "number": 1,
+            "at": "2026-11-23T10:00:00+01:00",
+            "config": {
+              "name": "Atlas",
+              "job": "Inbound sales assistant",
+              "instructions": "Read eligible inbound inquiries. Use the sales playbook to identify the next step and cite the passage you used. Draft a concise reply. Ask a teammate to approve every external email.",
+              "template": "sales",
+              "art": "atlas",
+              "sourceIds": [
+                "north-playbook",
+                "north-packages"
+              ],
+              "chatIds": [
+                "camille",
+                "dina",
+                "leo"
+              ],
+              "reviewerIds": [
+                "camille",
+                "leo"
+              ],
+              "connectionId": "north-gmail",
+              "allowDraft": true,
+              "perRun": 350,
+              "monthly": 15000,
+              "dailyReplies": 25,
+              "provider": "managed"
+            }
+          }
+        ],
+        "trigger": {
+          "enabled": true,
+          "lastEvent": "2026-11-27T10:24:00+01:00"
+        }
+      },
+      {
+        "id": "north-flux",
+        "draft": {
+          "name": "Flux",
+          "job": "Recruiting assistant",
+          "instructions": "Compare the candidate’s supplied evidence with the role brief. Identify missing information and cite examples. Leave screening decisions to the recruiting team.",
+          "template": "recruiter",
+          "art": "flux",
+          "sourceIds": [
+            "north-role"
+          ],
+          "chatIds": [
+            "camille",
+            "dina"
+          ],
+          "reviewerIds": [
+            "camille"
+          ],
+          "connectionId": "north-ats",
+          "allowDraft": false,
+          "perRun": 350,
+          "monthly": 15000,
+          "dailyReplies": 25,
+          "provider": "managed"
+        },
+        "state": "Active",
+        "currentVersion": 1,
+        "versions": [
+          {
+            "number": 1,
+            "at": "2026-11-23T10:00:00+01:00",
+            "config": {
+              "name": "Flux",
+              "job": "Recruiting assistant",
+              "instructions": "Compare the candidate’s supplied evidence with the role brief. Identify missing information and cite examples. Leave screening decisions to the recruiting team.",
+              "template": "recruiter",
+              "art": "flux",
+              "sourceIds": [
+                "north-role"
+              ],
+              "chatIds": [
+                "camille",
+                "dina"
+              ],
+              "reviewerIds": [
+                "camille"
+              ],
+              "connectionId": "north-ats",
+              "allowDraft": false,
+              "perRun": 350,
+              "monthly": 15000,
+              "dailyReplies": 25,
+              "provider": "managed"
+            }
+          }
+        ],
+        "trigger": {
+          "enabled": false
+        }
+      },
+      {
+        "id": "north-moxie",
+        "draft": {
+          "name": "Moxie",
+          "job": "English call QA reviewer",
+          "instructions": "Use authorized transcripts and the coaching rubric to review clarity, grammar and issue resolution. Cite lines and suggest coaching. Pronunciation requires audio and is out of scope.",
+          "template": "qa",
+          "art": "moxie",
+          "sourceIds": [
+            "north-qa"
+          ],
+          "chatIds": [
+            "camille",
+            "dina",
+            "leo"
+          ],
+          "reviewerIds": [
+            "camille"
+          ],
+          "connectionId": "",
+          "allowDraft": false,
+          "perRun": 350,
+          "monthly": 15000,
+          "dailyReplies": 25,
+          "provider": "managed"
+        },
+        "state": "Active",
+        "currentVersion": 1,
+        "versions": [
+          {
+            "number": 1,
+            "at": "2026-11-23T10:00:00+01:00",
+            "config": {
+              "name": "Moxie",
+              "job": "English call QA reviewer",
+              "instructions": "Use authorized transcripts and the coaching rubric to review clarity, grammar and issue resolution. Cite lines and suggest coaching. Pronunciation requires audio and is out of scope.",
+              "template": "qa",
+              "art": "moxie",
+              "sourceIds": [
+                "north-qa"
+              ],
+              "chatIds": [
+                "camille",
+                "dina",
+                "leo"
+              ],
+              "reviewerIds": [
+                "camille"
+              ],
+              "connectionId": "",
+              "allowDraft": false,
+              "perRun": 350,
+              "monthly": 15000,
+              "dailyReplies": 25,
+              "provider": "managed"
+            }
+          }
+        ],
+        "trigger": {
+          "enabled": false
+        }
+      }
+    ],
+    "sources": [
+      {
+        "id": "north-playbook",
+        "title": "Inbound sales playbook",
+        "kind": "file",
+        "reference": "northstar-sales-playbook.txt",
+        "passage": "For a first inquiry about onboarding, acknowledge the team’s goal, ask for team size and target launch date, then offer a 20-minute discovery call. Licensing and setup are quoted separately after discovery.",
+        "updated": "2026-11-26T14:05:00+01:00",
+        "status": "Ready"
+      },
+      {
+        "id": "north-packages",
+        "title": "Implementation FAQ",
+        "kind": "link",
+        "reference": "https://northstar.example/implementation",
+        "passage": "Most onboarding starts with one shared inbox and a small set of approved answers. A second inbox can be scoped after the first workflow is reviewed.",
+        "updated": "2026-11-26T14:14:00+01:00",
+        "status": "Ready"
+      },
+      {
+        "id": "north-role",
+        "title": "Client Partner role brief",
+        "kind": "file",
+        "reference": "client-partner-rubric.txt",
+        "passage": "Look for examples of managing more than one client relationship, translating an ambiguous brief into a plan, and communicating scope. Flag missing evidence for the interviewer.",
+        "updated": "2026-11-24T11:30:00+01:00",
+        "status": "Ready"
+      },
+      {
+        "id": "north-qa",
+        "title": "Support coaching rubric",
+        "kind": "file",
+        "reference": "english-call-coaching-rubric.txt",
+        "passage": "Name the customer’s issue in plain language. Before closing, repeat the next step and give a time or owner. Assess wording from a transcript and use audio if reviewing pronunciation.",
+        "updated": "2026-11-25T09:05:00+01:00",
+        "status": "Ready"
+      }
+    ],
+    "approvals": [
+      {
+        "id": "north-approval-1",
+        "runId": "north-run-1",
+        "agentId": "north-atlas",
+        "connectionId": "north-gmail",
+        "recipient": "nina@juniper.example",
+        "sender": "hello@northstar.example",
+        "subject": "Re: Onboarding for Juniper Studio",
+        "body": "Hi Nina,\n\nThanks for reaching out about onboarding your account team. Could you share how many teammates need access and when you’d like to be live? Once we have those details, I’d be happy to set up a 20-minute discovery call and talk through a first workflow.\n\nBest,\nNorthstar Studio",
+        "context": "Nina Alvarez asked about onboarding eight account teammates before a January rollout. Atlas used the sales playbook to propose a discovery call.",
+        "citations": [
+          {
+            "sourceId": "north-playbook",
+            "excerpt": "For a first inquiry about onboarding, acknowledge the team’s goal, ask for team size and target launch date, then offer a 20-minute discovery call. Licensing and setup are quoted separately after discovery."
+          }
+        ],
+        "reviewers": [
+          "camille",
+          "leo"
+        ],
+        "status": "Pending",
+        "revision": 1
+      },
+      {
+        "id": "north-approval-2",
+        "runId": "north-run-2",
+        "agentId": "north-atlas",
+        "connectionId": "north-gmail",
+        "recipient": "omar@form-and-field.example",
+        "sender": "hello@northstar.example",
+        "subject": "Re: Implementation for a shared inbox",
+        "body": "Hi Omar,\n\nWe can start with one shared inbox and a few approved answers. If you can share the volume you see in a typical week, we can scope the initial workflow together.\n\nBest,\nNorthstar Studio",
+        "context": "Omar Chen asked whether the team can pilot an inbox used by both sales and support.",
+        "citations": [
+          {
+            "sourceId": "north-packages",
+            "excerpt": "Most onboarding starts with one shared inbox and a small set of approved answers. A second inbox can be scoped after the first workflow is reviewed."
+          }
+        ],
+        "reviewers": [
+          "camille",
+          "leo"
+        ],
+        "status": "Pending",
+        "revision": 1
+      }
+    ],
+    "runs": [
+      {
+        "id": "north-run-1",
+        "agentId": "north-atlas",
+        "version": 1,
+        "title": "Drafted a reply for Juniper Studio",
+        "kind": "Incoming email",
+        "at": "2026-11-27T10:24:00+01:00",
+        "by": "camille",
+        "status": "Needs review",
+        "provider": "managed",
+        "quote": {
+          "llm": 24,
+          "tools": 16,
+          "execution": 0
+        },
+        "charge": {
+          "llm": 24,
+          "tools": 6,
+          "execution": 0
+        },
+        "hold": 10,
+        "note": "Read the eligible inquiry and drafted a reply. The send reservation is held for review.",
+        "approvalId": "north-approval-1",
+        "shared": true
+      },
+      {
+        "id": "north-run-2",
+        "agentId": "north-atlas",
+        "version": 1,
+        "title": "Drafted a reply for Form & Field",
+        "kind": "Incoming email",
+        "at": "2026-11-27T09:48:00+01:00",
+        "by": "camille",
+        "status": "Needs review",
+        "provider": "managed",
+        "quote": {
+          "llm": 18,
+          "tools": 16,
+          "execution": 0
+        },
+        "charge": {
+          "llm": 18,
+          "tools": 6,
+          "execution": 0
+        },
+        "hold": 10,
+        "note": "Prepared a reply using the implementation FAQ.",
+        "approvalId": "north-approval-2",
+        "shared": true
+      },
+      {
+        "id": "north-run-3",
+        "agentId": "north-flux",
+        "version": 1,
+        "title": "Reviewed Elise Tan’s interview notes",
+        "kind": "Manual",
+        "at": "2026-11-27T09:30:00+01:00",
+        "by": "dina",
+        "status": "Completed",
+        "provider": "managed",
+        "quote": {
+          "llm": 42,
+          "tools": 6,
+          "execution": 0
+        },
+        "charge": {
+          "llm": 34,
+          "tools": 6,
+          "execution": 0
+        },
+        "hold": 0,
+        "note": "Found evidence of managing parallel client projects. Flagged scope communication for the interviewer.",
+        "shared": true
+      },
+      {
+        "id": "north-run-4",
+        "agentId": "north-moxie",
+        "version": 1,
+        "title": "Reviewed a renewal support transcript",
+        "kind": "Chat",
+        "at": "2026-11-27T08:45:00+01:00",
+        "by": "leo",
+        "status": "Completed",
+        "provider": "managed",
+        "quote": {
+          "llm": 32,
+          "tools": 0,
+          "execution": 0
+        },
+        "charge": {
+          "llm": 25,
+          "tools": 0,
+          "execution": 0
+        },
+        "hold": 0,
+        "note": "Suggested a clearer handoff at the end of the conversation and cited the rubric.",
+        "shared": true
+      },
+      {
+        "id": "north-run-5",
+        "agentId": "north-atlas",
+        "version": 1,
+        "title": "Checking delivery for Kestrel Works",
+        "kind": "Incoming email",
+        "at": "2026-11-26T15:12:00+01:00",
+        "by": "camille",
+        "status": "Uncertain",
+        "provider": "managed",
+        "quote": {
+          "llm": 20,
+          "tools": 16,
+          "execution": 0
+        },
+        "charge": {
+          "llm": 20,
+          "tools": 6,
+          "execution": 0
+        },
+        "hold": 10,
+        "note": "Provider response timed out after dispatch. Resolve the simulated receipt before considering another send."
+      },
+      {
+        "id": "north-run-6",
+        "agentId": "north-atlas",
+        "version": 1,
+        "title": "Skipped an invalid inbox sample",
+        "kind": "Incoming email",
+        "at": "2026-11-26T11:15:00+01:00",
+        "by": "camille",
+        "status": "Failed",
+        "provider": "managed",
+        "quote": {
+          "llm": 20,
+          "tools": 6,
+          "execution": 0
+        },
+        "charge": {
+          "llm": 0,
+          "tools": 0,
+          "execution": 0
+        },
+        "hold": 0,
+        "note": "The imported sample was missing its sender. Correct the sample before starting another run."
+      }
+    ],
+    "connections": [
+      {
+        "id": "north-gmail",
+        "app": "Gmail",
+        "account": "hello@northstar.example",
+        "status": "Connected",
+        "checkedAt": "2026-11-27T08:00:00+01:00"
+      },
+      {
+        "id": "north-ats",
+        "app": "Candidate tracker",
+        "account": "hiring@northstar.example",
+        "status": "Connected",
+        "checkedAt": "2026-11-26T15:40:00+01:00"
+      }
+    ],
+    "chats": {
+      "north-atlas/camille": [
+        {
+          "id": "north-message-1",
+          "author": "person",
+          "personId": "camille",
+          "text": "Why did you suggest a discovery call for Juniper Studio?"
+        },
+        {
+          "id": "north-message-2",
+          "author": "agent",
+          "text": "Nina gave a team size and a target month, which makes this eligible for a discovery call. I’d confirm the exact date and keep setup pricing for the scoping conversation. The reply is waiting for you to review.",
+          "citations": [
+            {
+              "sourceId": "north-playbook",
+              "excerpt": "For a first inquiry about onboarding, acknowledge the team’s goal, ask for team size and target launch date, then offer a 20-minute discovery call. Licensing and setup are quoted separately after discovery."
+            }
+          ],
+          "runId": "north-run-1"
+        }
+      ]
+    },
+    "providerDefault": "managed",
+    "providerLinks": {},
+    "notifications": {},
+    "plan": "Growth",
+    "funded": 120000,
+    "openingCharges": {
+      "llm": 27310,
+      "tools": 7560,
+      "execution": 129
+    },
+    "periodStart": "2026-11-01T00:00:00Z",
+    "periodEnd": "2026-12-01T00:00:00Z",
+    "billingRequests": [],
+    "suppression": [
+      "opted-out@sample.example"
+    ]
+  },
+  {
+    "id": "harbor",
+    "name": "Harbor Support",
+    "workspaceEmail": "ops@harbor.example",
+    "timezone": "Europe/London",
+    "people": [
+      {
+        "id": "jules",
+        "name": "Jules Navarro",
+        "email": "jules@harbor.example",
+        "role": "Owner",
+        "color": "blue"
+      },
+      {
+        "id": "ari",
+        "name": "Ari Santos",
+        "email": "ari@harbor.example",
+        "role": "Builder",
+        "color": "teal"
+      },
+      {
+        "id": "imani",
+        "name": "Imani Brooks",
+        "email": "imani@harbor.example",
+        "role": "Member",
+        "color": "orange"
+      },
+      {
+        "id": "ren",
+        "name": "Ren Valdez",
+        "email": "ren@bridgeworks.example",
+        "role": "Partner",
+        "color": "blue"
+      }
+    ],
+    "agentList": [
+      {
+        "id": "harbor-moxie",
+        "draft": {
+          "name": "Moxie",
+          "job": "English call QA reviewer",
+          "instructions": "Use authorized transcripts and the coaching rubric to review clarity, grammar and issue resolution. Cite lines and suggest coaching. Pronunciation requires audio and is out of scope.",
+          "template": "qa",
+          "art": "moxie",
+          "sourceIds": [
+            "harbor-rubric"
+          ],
+          "chatIds": [
+            "jules",
+            "ari",
+            "imani"
+          ],
+          "reviewerIds": [
+            "jules"
+          ],
+          "connectionId": "",
+          "allowDraft": false,
+          "perRun": 350,
+          "monthly": 15000,
+          "dailyReplies": 25,
+          "provider": "managed"
+        },
+        "state": "Active",
+        "currentVersion": 1,
+        "versions": [
+          {
+            "number": 1,
+            "at": "2026-11-23T10:00:00+01:00",
+            "config": {
+              "name": "Moxie",
+              "job": "English call QA reviewer",
+              "instructions": "Use authorized transcripts and the coaching rubric to review clarity, grammar and issue resolution. Cite lines and suggest coaching. Pronunciation requires audio and is out of scope.",
+              "template": "qa",
+              "art": "moxie",
+              "sourceIds": [
+                "harbor-rubric"
+              ],
+              "chatIds": [
+                "jules",
+                "ari",
+                "imani"
+              ],
+              "reviewerIds": [
+                "jules"
+              ],
+              "connectionId": "",
+              "allowDraft": false,
+              "perRun": 350,
+              "monthly": 15000,
+              "dailyReplies": 25,
+              "provider": "managed"
+            }
+          }
+        ],
+        "trigger": {
+          "enabled": false
+        }
+      }
+    ],
+    "sources": [
+      {
+        "id": "harbor-rubric",
+        "title": "Harbor call review handbook",
+        "kind": "file",
+        "reference": "harbor-language-handbook.txt",
+        "passage": "For account access issues, confirm which login step failed. Use one instruction at a time and ask the customer to repeat the next step before closing.",
+        "status": "Ready",
+        "updated": "2026-11-25T11:00:00+01:00"
+      }
+    ],
+    "connections": [],
+    "approvals": [],
+    "runs": [
+      {
+        "id": "harbor-run-1",
+        "agentId": "harbor-moxie",
+        "version": 1,
+        "title": "Reviewed an account access transcript",
+        "at": "2026-11-26T11:30:00+01:00",
+        "by": "jules",
+        "kind": "Manual",
+        "status": "Completed",
+        "provider": "managed",
+        "quote": {
+          "llm": 34,
+          "tools": 0,
+          "execution": 0
+        },
+        "charge": {
+          "llm": 25,
+          "tools": 0,
+          "execution": 0
+        },
+        "hold": 0,
+        "note": "Flagged two compound instructions and drafted a simpler handoff.",
+        "shared": true
+      }
+    ],
+    "chats": {},
+    "providerDefault": "managed",
+    "providerLinks": {},
+    "notifications": {},
+    "plan": "Starter",
+    "funded": 30000,
+    "openingCharges": {
+      "llm": 25000,
+      "tools": 4900,
+      "execution": 70
+    },
+    "periodStart": "2026-11-01T00:00:00Z",
+    "periodEnd": "2026-12-01T00:00:00Z",
+    "billingRequests": [],
+    "suppression": []
+  }
+]

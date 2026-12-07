@@ -1,0 +1,5 @@
+.receipt-details dd.receipt-tool-activity { grid-column: 1 / -1; text-align: start; }
+.receipt-tool-activity .text-button { white-space: normal; text-align: start; }
+.receipt-tool-activity svg { flex: none; }
+
+.receipt-details dd.receipt-rounding { grid-column: 1 / -1; text-align: start; font-weight: normal; color: var(--muted); font-size: 12px; }
