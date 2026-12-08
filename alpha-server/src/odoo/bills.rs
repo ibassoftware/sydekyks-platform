@@ -14,6 +14,21 @@ struct Input {
     description: String,
     amount_minor: i32,
     rule: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    purchase_order: Option<String>,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct PurchaseMatch {
+    order_id: i64,
+    line_id: i64,
+    product_id: i64,
+    uom_id: i64,
+    number: String,
+    received: f64,
+    invoiced: f64,
+    url: String,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -27,6 +42,8 @@ struct Draft {
     gl_id: i64,
     gl_code: String,
     gl_name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    purchase: Option<PurchaseMatch>,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -52,7 +69,8 @@ pub fn schema() -> Value {
         "date":{"type":"string","format":"date"},
         "description":{"type":"string","maxLength":200},
         "amount_minor":{"type":"integer","minimum":1,"maximum":100000000,"description":"The PHP amount in centavos for one line with no tax."},
-        "rule":{"type":"string","maxLength":64,"description":"Exact authorized GL rule in the published instructions."}
+        "rule":{"type":"string","maxLength":64,"description":"Exact authorized GL rule in the published instructions."},
+        "purchase_order":{"type":"string","maxLength":90,"description":"Exact PO number printed on the invoice. Omit for an explicitly non-PO bill."}
     },"required":["supplier_id","reference","date","description","amount_minor","rule"],"additionalProperties":false})
 }
 
@@ -61,6 +79,11 @@ fn clean(args: &Value) -> Result<Input> {
     input.reference = actions::bounded_text(&input.reference, 160)?;
     input.description = actions::bounded_text(&input.description, 200)?;
     input.rule = actions::bounded_text(&input.rule, 64)?;
+    input.purchase_order = input
+        .purchase_order
+        .as_deref()
+        .map(|number| actions::bounded_text(number, 90))
+        .transpose()?;
     if input.supplier_id <= 0 || !(1..=100_000_000).contains(&input.amount_minor) {
         return Err(Error::bad(
             "Supply an existing vendor and a positive PHP amount.",
@@ -86,6 +109,71 @@ fn single(rows: &Value) -> Result<&Value> {
 
 fn id(value: &Value) -> Result<i64> {
     value.as_i64().filter(|id| *id > 0).ok_or_else(unavailable)
+}
+
+async fn match_purchase(
+    connection: &Connection,
+    session: &Session,
+    input: &Input,
+    number: &str,
+) -> Result<PurchaseMatch> {
+    let company = connection.company_id;
+    let ctx = context(company);
+    let orders = session
+        .execute(
+            "purchase.order",
+            "search_read",
+            json!([[
+                ["name", "=", number],
+                ["partner_id", "=", input.supplier_id],
+                ["company_id", "=", company],
+                ["state", "in", ["purchase", "done"]],
+                ["currency_id.name", "=", "PHP"]
+            ]]),
+            json!({"fields":["id","name"],"limit":2,"context":ctx}),
+        )
+        .await?;
+    let Some([order]) = orders.as_array().map(Vec::as_slice) else {
+        return Err(Error::conflict(
+            "A unique confirmed PHP purchase order could not be found for this supplier and reference.",
+        ));
+    };
+    let order_id = id(&order["id"])?;
+    let records = session.execute("purchase.order.line", "search_read",
+        json!([[["company_id","=",company],["order_id","=",order_id],["name","=",input.description],
+            ["is_downpayment","=",false]]]),
+        json!({"fields":["id","name","product_id","product_uom","price_unit","qty_received","qty_invoiced","taxes_id"],"limit":2,"context":ctx})).await?;
+    let Some([line]) = records.as_array().map(Vec::as_slice) else {
+        return Err(Error::conflict(
+            "A unique line on the purchase order could not be matched to the invoice description.",
+        ));
+    };
+    if !line["taxes_id"].as_array().is_some_and(Vec::is_empty)
+        || line["price_unit"]
+            .as_f64()
+            .is_none_or(|cost| (cost * 100.0).round() != f64::from(input.amount_minor))
+    {
+        return Err(Error::conflict(
+            "The invoice price or tax differs from the purchase order. Ask Finance to review it.",
+        ));
+    }
+    let received = line["qty_received"].as_f64().ok_or_else(unavailable)?;
+    let invoiced = line["qty_invoiced"].as_f64().ok_or_else(unavailable)?;
+    if invoiced < 0.0 || received - invoiced < 1.0 {
+        return Err(Error::conflict(
+            "The purchase order has fewer than one received unit available to bill.",
+        ));
+    }
+    Ok(PurchaseMatch {
+        order_id,
+        line_id: id(&line["id"])?,
+        product_id: id(&line["product_id"][0])?,
+        uom_id: id(&line["product_uom"][0])?,
+        number: number.into(),
+        received,
+        invoiced,
+        url: connection.record_url("purchase.order", order_id),
+    })
 }
 
 impl Draft {
@@ -156,6 +244,10 @@ impl Draft {
                 "This draft tool requires a PHP vendor-bill journal.",
             ));
         }
+        let purchase = match input.purchase_order.as_deref() {
+            Some(number) => Some(match_purchase(connection, session, &input, number).await?),
+            None => None,
+        };
         Ok(Self {
             input,
             supplier: supplier["name"].as_str().ok_or_else(unavailable)?.into(),
@@ -165,22 +257,32 @@ impl Draft {
             gl_id: id(&gl["id"])?,
             gl_code: gl["code"].as_str().ok_or_else(unavailable)?.into(),
             gl_name: gl["name"].as_str().ok_or_else(unavailable)?.into(),
+            purchase,
         })
     }
 
     fn values(&self, company: i64) -> Value {
-        json!({"type":"in_invoice","state":"draft","company_id":company,"partner_id":self.input.supplier_id,
+        let mut values = json!({"type":"in_invoice","state":"draft","company_id":company,"partner_id":self.input.supplier_id,
             "journal_id":self.journal_id,"currency_id":self.currency_id,"account_id":self.payable_id,
             "payment_term_id":false,"fiscal_position_id":false,"partner_bank_id":false,
             "reference":self.input.reference,"date_invoice":self.input.date,
             "invoice_line_ids":[[0,0,{"name":self.input.description,"account_id":self.gl_id,
-                "quantity":1,"price_unit":f64::from(self.input.amount_minor)/100.0,"invoice_line_tax_ids":[[6,0,[]]]}]]})
+                "quantity":1,"price_unit":f64::from(self.input.amount_minor)/100.0,"invoice_line_tax_ids":[[6,0,[]]]}]]});
+        if let Some(purchase) = &self.purchase {
+            values["origin"] = json!(purchase.number);
+            let line = &mut values["invoice_line_ids"][0][2];
+            line["purchase_line_id"] = json!(purchase.line_id);
+            line["product_id"] = json!(purchase.product_id);
+            line["uom_id"] = json!(purchase.uom_id);
+        }
+        values
     }
 
     fn public(&self) -> Value {
         json!({"supplier":self.supplier,"reference":self.input.reference,"date":self.input.date,
             "description":self.input.description,"amountMinor":self.input.amount_minor,
-            "glCode":self.gl_code,"glName":self.gl_name})
+            "glCode":self.gl_code,"glName":self.gl_name,
+            "purchase":self.purchase.as_ref().map(|p|json!({"number":p.number,"received":p.received,"invoiced":p.invoiced,"url":p.url}))})
     }
 }
 
@@ -320,6 +422,22 @@ async fn save(app: &App, workspace: &str, stored: &Stored) -> Result<Receipt> {
         ));
     }
     let approved = &stored.proposal.0;
+    if let Some(purchase) = &approved.purchase {
+        let lock = format!(
+            "odoo.purchase.bill:{}:{company}:{}",
+            connection.origin, purchase.order_id
+        );
+        let obtained: bool =
+            sqlx::query_scalar("SELECT pg_try_advisory_xact_lock(hashtextextended($1, 0))")
+                .bind(lock)
+                .fetch_one(&mut *tx)
+                .await?;
+        if !obtained {
+            return Err(Error::conflict(
+                "A draft for this iBAS purchase order is already being saved.",
+            ));
+        }
+    }
     let input = serde_json::to_value(&approved.input)?;
     let draft = Draft::resolve(app, workspace, &connection, &session, parse(&input)?).await?;
     if draft.public() != approved.public() || draft.values(company) != approved.values(company) {
@@ -375,12 +493,16 @@ async fn save(app: &App, workspace: &str, stored: &Stored) -> Result<Receipt> {
         .bind(workspace).bind(connection.revision).bind(fingerprint.as_slice()).bind(record_id).execute(&app.pool).await?;
     let records = session.execute("account.invoice", "read", json!([[record_id]]), json!({"fields":["type","state","move_id","amount_total","invoice_line_ids"],"context":ctx})).await?;
     let bill = single(&records)?;
+    let mut fields = vec!["account_id"];
+    if draft.purchase.is_some() {
+        fields.push("purchase_line_id");
+    }
     let lines = session
         .execute(
             "account.invoice.line",
             "read",
             json!([bill["invoice_line_ids"]]),
-            json!({"fields":["account_id"],"context":ctx}),
+            json!({"fields":fields,"context":ctx}),
         )
         .await?;
     let line = single(&lines)?;
@@ -391,6 +513,10 @@ async fn save(app: &App, workspace: &str, stored: &Stored) -> Result<Receipt> {
             .as_f64()
             .is_none_or(|amount| (amount * 100.0).round() != f64::from(draft.input.amount_minor))
         || id(&line["account_id"][0])? != draft.gl_id
+        || draft
+            .purchase
+            .as_ref()
+            .is_some_and(|p| line["purchase_line_id"][0].as_i64() != Some(p.line_id))
     {
         return Err(unavailable());
     }
@@ -399,4 +525,50 @@ async fn save(app: &App, workspace: &str, stored: &Stored) -> Result<Receipt> {
         record_id,
         url: connection.record_url("account.invoice", record_id),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn purchase_reference_and_odoo_line_are_present_only_on_a_matched_draft() {
+        let args = json!({"supplier_id":1599,"reference":"AGT-PO-DEMO-001","date":"2026-05-05",
+            "description":"POWER WINDOW MOTOR","amount_minor":375000,"rule":"company_vehicle_maintenance"});
+        let mut draft = Draft {
+            input: clean(&args).unwrap(),
+            supplier: "Sample vendor".into(),
+            journal_id: 2,
+            payable_id: 646,
+            currency_id: 37,
+            gl_id: 492,
+            gl_code: "602900".into(),
+            gl_name: "Vehicle maintenance".into(),
+            purchase: None,
+        };
+        let non_po = draft.values(1);
+        assert!(non_po.get("origin").is_none());
+        assert!(
+            non_po["invoice_line_ids"][0][2]
+                .get("purchase_line_id")
+                .is_none()
+        );
+        assert_eq!(non_po["state"], "draft");
+        draft.purchase = Some(PurchaseMatch {
+            order_id: 7276,
+            line_id: 121795,
+            product_id: 34255,
+            uom_id: 1,
+            number: "PO/2026/0411".into(),
+            received: 2.0,
+            invoiced: 0.0,
+            url: String::new(),
+        });
+        let matched = draft.values(1);
+        let line = &matched["invoice_line_ids"][0][2];
+        assert_eq!(matched["origin"], "PO/2026/0411");
+        assert_eq!(line["purchase_line_id"], 121795);
+        assert_eq!(line["quantity"], 1);
+        assert_eq!(line["price_unit"].as_f64(), Some(3750.0));
+    }
 }

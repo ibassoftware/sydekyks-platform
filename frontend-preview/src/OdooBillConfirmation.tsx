@@ -13,6 +13,7 @@ type Action = {
     amountMinor: number
     glCode: string
     glName: string
+    purchase?: { number: string; received: number; invoiced: number; url: string } | null
   }
   receipt?: { recordId: number; url: string }
 }
@@ -59,6 +60,10 @@ export function OdooBillConfirmation({ workspace, runId }: { workspace: string; 
         <strong>{action.draft.supplier}</strong>
         <p>{action.draft.reference} · {action.draft.date}</p>
         <p>{action.draft.description} · {php.format(action.draft.amountMinor / 100)}</p>
+        {action.draft.purchase ? <p>
+          Matched <a href={action.draft.purchase.url} target="_blank" rel="noopener noreferrer">{action.draft.purchase.number}</a>
+          {' · '}{action.draft.purchase.received} received · {action.draft.purchase.invoiced} billed before this draft
+        </p> : <p>Non-PO bill</p>}
         <small>GL {action.draft.glCode} · {action.draft.glName} · No tax</small>
       </div>
     </div>}
