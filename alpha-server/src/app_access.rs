@@ -699,7 +699,7 @@ impl Runtime<'_> {
                         .map(|response| response.to_string())
                 }
                 Some(connection) if operation.agt_specific() => connection
-                    .read_agt_record(self.app, self.workspace, operation, args)
+                    .read_agt_record(self.app, self.workspace, operation, args, &ws.timezone)
                     .await
                     .map(|response| response.to_string()),
                 Some(connection) => {

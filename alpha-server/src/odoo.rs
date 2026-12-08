@@ -683,7 +683,7 @@ impl Operation {
                 "Find a completed job, its service reports, fitted parts, and documented recommendations."
             }
             Self::DeliveryBilling => {
-                "Check a completed delivery, the originating order and the matching customer invoices."
+                "Review a completed delivery, its originating order and matching customer invoices by customer name or delivery reference."
             }
             Self::Receivable => {
                 "Check a customer invoice and its current outstanding balance, comparing the original due date to a supplied date."
@@ -732,10 +732,24 @@ impl Operation {
                 json!({"rule":{"type":"string","description":"The exact Finance-approved rule key specified in the agent instructions."}}),
                 json!(["rule"]),
             ),
-            Self::ServiceHistory | Self::DeliveryBilling => (
-                json!({"reference":{"type":"string","minLength":2,"maxLength":90,"description":"Exact job order or delivery reference."}}),
+            Self::ServiceHistory => (
+                json!({"reference":{"type":"string","minLength":2,"maxLength":90,"description":"Exact job order reference."}}),
                 json!(["reference"]),
             ),
+            Self::DeliveryBilling => {
+                return json!({
+                    "type":"object","additionalProperties":false,
+                    "properties":{
+                        "reference":{"type":"string","minLength":2,"maxLength":90,"description":"Exact delivery reference."},
+                        "customer":{"type":"string","minLength":2,"maxLength":80,"description":"Company name from the request."},
+                        "delivered_on":date,
+                    },
+                    "oneOf":[
+                        {"required":["reference"],"not":{"anyOf":[{"required":["customer"]},{"required":["delivered_on"]}]}},
+                        {"required":["customer"],"not":{"required":["reference"]}}
+                    ]
+                });
+            }
             Self::Receivable => (
                 json!({"reference":{"type":"string","minLength":2,"maxLength":90,"description":"Exact customer invoice number, with any prefix."},"as_of":date}),
                 json!(["reference", "as_of"]),

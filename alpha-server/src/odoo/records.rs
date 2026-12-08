@@ -9,6 +9,20 @@ struct Reference {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct CustomerDelivery {
+    customer: String,
+    delivered_on: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum DeliveryLookup {
+    Reference(Reference),
+    Customer(CustomerDelivery),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Receivable {
     reference: String,
     as_of: String,
@@ -21,6 +35,7 @@ impl Connection {
         workspace: &str,
         operation: Operation,
         args: &Value,
+        timezone: &str,
     ) -> Result<Value> {
         let session = self.session(app, workspace).await?;
         let company = self.company_id;
@@ -39,12 +54,17 @@ impl Connection {
                     .service_history(&actions::bounded_text(&input.reference, 90)?)
                     .await
             }
-            Operation::DeliveryBilling => {
-                let input: Reference = parse(args)?;
-                reader
-                    .delivery_billing(&actions::bounded_text(&input.reference, 90)?)
-                    .await
-            }
+            Operation::DeliveryBilling => match parse(args)? {
+                DeliveryLookup::Reference(input) => {
+                    let delivery = reader
+                        .delivery_by_reference(&actions::bounded_text(&input.reference, 90)?)
+                        .await?;
+                    reader.delivery_billing(delivery).await
+                }
+                DeliveryLookup::Customer(input) => {
+                    reader.customer_delivery_billing(input, timezone).await
+                }
+            },
             Operation::Receivable => {
                 let input: Receivable = parse(args)?;
                 let (as_of, _) = dates(&input.as_of, &input.as_of)?;
@@ -56,6 +76,8 @@ impl Connection {
         }
     }
 }
+
+const DELIVERY_FIELDS: &[&str] = &["name", "partner_id", "date_done", "origin"];
 
 struct Reader<'a> {
     connection: &'a Connection,
@@ -71,6 +93,18 @@ impl Reader<'_> {
         fields: &[&str],
         limit: usize,
     ) -> Result<Vec<Value>> {
+        self.search_ordered(model, domain, fields, limit, "id desc")
+            .await
+    }
+
+    async fn search_ordered(
+        &self,
+        model: &str,
+        domain: Value,
+        fields: &[&str],
+        limit: usize,
+        order: &str,
+    ) -> Result<Vec<Value>> {
         let raw = self
             .session
             .execute(
@@ -78,7 +112,7 @@ impl Reader<'_> {
                 "search_read",
                 json!([domain]),
                 json!({
-                    "fields":fields,"limit":limit,"order":"id desc",
+                    "fields":fields,"limit":limit,"order":order,
                     "context":{"force_company":self.company,"allowed_company_ids":[self.company]}
                 }),
             )
@@ -160,19 +194,99 @@ impl Reader<'_> {
         Ok(json!({"job":job,"reports":reports,"more_reports":more_reports}))
     }
 
-    async fn delivery_billing(&self, reference: &str) -> Result<Value> {
-        let delivery = self
-            .exact(
-                "stock.picking",
+    async fn delivery_by_reference(&self, reference: &str) -> Result<Value> {
+        self.exact(
+            "stock.picking",
+            json!([
+                ["name", "=", reference],
+                ["company_id", "=", self.company],
+                ["state", "=", "done"],
+                ["picking_type_id.code", "=", "outgoing"]
+            ]),
+            DELIVERY_FIELDS,
+        )
+        .await
+    }
+
+    async fn customer_delivery_billing(
+        &self,
+        input: CustomerDelivery,
+        timezone: &str,
+    ) -> Result<Value> {
+        let name = search_pattern(&actions::bounded_text(&input.customer, 80)?)?;
+        let mut customers = self
+            .search(
+                "res.partner",
                 json!([
-                    ["name", "=", reference],
+                    "|",
                     ["company_id", "=", self.company],
-                    ["state", "=", "done"],
-                    ["picking_type_id.code", "=", "outgoing"]
+                    ["company_id", "=", false],
+                    ["is_company", "=", true],
+                    ["customer", "=", true],
+                    ["name", "ilike", name]
                 ]),
-                &["name", "partner_id", "date_done", "origin"],
+                &["name"],
+                4,
             )
             .await?;
+        if customers.len() != 1 {
+            customers.truncate(3);
+            return Ok(json!({"matching_customers":customers,"needs_customer":true}));
+        }
+        let customer = customers.pop().ok_or_else(unavailable)?;
+        let mut domain = vec![
+            json!(["company_id", "=", self.company]),
+            json!(["partner_id.commercial_partner_id", "=", customer["id"]]),
+            json!(["state", "=", "done"]),
+            json!(["picking_type_id.code", "=", "outgoing"]),
+            json!(["date_done", "!=", false]),
+            json!(["origin", "!=", false]),
+        ];
+        if let Some(date) = &input.delivered_on {
+            let (start, end) = dates(date, date)?;
+            let end = end
+                .succ_opt()
+                .ok_or_else(|| Error::bad("Check the delivery date."))?;
+            let timezone = timezone
+                .parse()
+                .map_err(|_| Error::bad("Set a valid workspace timezone."))?;
+            domain.push(json!(["date_done", ">=", utc_bound(timezone, start)?]));
+            domain.push(json!(["date_done", "<", utc_bound(timezone, end)?]));
+        }
+        let mut deliveries = self
+            .search_ordered(
+                "stock.picking",
+                json!(domain),
+                DELIVERY_FIELDS,
+                4,
+                "date_done desc, id desc",
+            )
+            .await?;
+        if deliveries.is_empty() {
+            return Ok(
+                json!({"customer":customer,"delivered_on":input.delivered_on,"matching_deliveries":[]}),
+            );
+        }
+        if input.delivered_on.is_some() && deliveries.len() > 1 {
+            let more = deliveries.len() == 4;
+            deliveries.truncate(3);
+            return Ok(
+                json!({"customer":customer,"delivered_on":input.delivered_on,
+                "matching_deliveries":deliveries,"more_deliveries":more,"needs_delivery":true}),
+            );
+        }
+        let mut review = self.delivery_billing(deliveries.remove(0)).await?;
+        review["customer"] = customer;
+        review["earlier_deliveries"] = json!(deliveries);
+        review["selection"] = json!(if input.delivered_on.is_some() {
+            "specified_date"
+        } else {
+            "latest_completed_delivery"
+        });
+        Ok(review)
+    }
+
+    async fn delivery_billing(&self, delivery: Value) -> Result<Value> {
         let origin = delivery["origin"]
             .as_str()
             .filter(|s| !s.is_empty())
@@ -187,7 +301,7 @@ impl Reader<'_> {
                     ["company_id", "=", self.company],
                     ["state", "in", ["sale", "done"]]
                 ]),
-                &["name", "partner_id", "invoice_status"],
+                &["name", "partner_id", "invoice_status", "confirmation_date"],
             )
             .await?;
         let mut invoices = self
