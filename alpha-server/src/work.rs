@@ -277,6 +277,7 @@ fn agent_template(ws: &Workspace, actor: &Person, template: &str) -> Result<Agen
         versions: vec![],
         trigger: Trigger::default(),
         live_app_reads: vec![],
+        custom_portrait: None,
         draft: AgentConfig {
             name,
             job: job.into(),

@@ -10,7 +10,7 @@ export class ApiError extends Error {
 }
 
 export async function api<T>(path: string, body?: object, signal?: AbortSignal): Promise<T> {
-  const form = body instanceof FormData
+  const binary = body instanceof FormData || body instanceof Blob
   let response: Response
   try {
     response = await fetch('/api' + path, {
@@ -18,8 +18,8 @@ export async function api<T>(path: string, body?: object, signal?: AbortSignal):
       credentials: 'same-origin',
       cache: 'no-store',
       signal,
-      headers: body !== undefined && !form ? { 'Content-Type': 'application/json' } : undefined,
-      body: body === undefined ? undefined : form ? body : JSON.stringify(body),
+      headers: body !== undefined && !binary ? { 'Content-Type': 'application/json' } : undefined,
+      body: body === undefined ? undefined : binary ? body : JSON.stringify(body),
     })
   } catch (error) {
     if (signal?.aborted) throw error

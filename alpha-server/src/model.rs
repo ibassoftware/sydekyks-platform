@@ -78,6 +78,8 @@ pub enum Provider {
 pub struct Agent {
     pub id: String,
     pub state: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub custom_portrait: Option<uuid::Uuid>,
     pub draft: AgentConfig,
     pub current_version: i32,
     pub versions: Vec<Version>,
@@ -368,6 +370,12 @@ impl Agent {
     pub fn can_chat(&self, person: &Person) -> bool {
         person.role == Role::Owner
             || (person.role != Role::Partner && self.current().chat_ids.contains(&person.id))
+    }
+    pub fn visible_to(&self, person: &Person) -> bool {
+        if person.role == Role::Partner {
+            return self.state != "Draft";
+        }
+        self.can_chat(person)
     }
     pub fn can_edit(&self, person: &Person) -> bool {
         person.role == Role::Owner || (person.role == Role::Builder && self.can_chat(person))

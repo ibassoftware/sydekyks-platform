@@ -368,12 +368,7 @@ pub fn view(data: &Workspace, actor: Person, revision: i64) -> View {
                     .is_some_and(|agent| agent.can_chat(&actor))
         })
     });
-    safe.agent_list.retain(|agent| {
-        if actor.role == Role::Partner {
-            return agent.state != "Draft";
-        }
-        agent.can_chat(&actor)
-    });
+    safe.agent_list.retain(|agent| agent.visible_to(&actor));
     for agent in &mut safe.agent_list {
         if !agent.can_edit(&actor) {
             agent.live_app_reads.clear();

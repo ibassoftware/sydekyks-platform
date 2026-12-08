@@ -21,6 +21,7 @@ export interface AgentConfig {
 }
 
 export interface Agent {
+  customPortrait?: string
   liveAppReads?: string[]
   id: string; state: 'Draft' | 'Active' | 'Paused'; draft: AgentConfig; currentVersion: number;
   versions: { number: number; at: string; config: AgentConfig }[]

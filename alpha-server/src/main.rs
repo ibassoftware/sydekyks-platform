@@ -10,6 +10,7 @@ mod mission_reports;
 mod model;
 mod odoo;
 mod platform;
+mod portraits;
 mod price_watch;
 mod provider;
 mod reconcile;
@@ -243,6 +244,7 @@ async fn start() -> anyhow::Result<()> {
         .merge(platform::router())
         .merge(analysis_files::router())
         .merge(odoo::router())
+        .merge(portraits::router())
         .route("/health", get(|| async { Json(json!({"status":"ok"})) }))
         .route("/ready", get(readiness))
         .route("/auth/login", post(auth::login))

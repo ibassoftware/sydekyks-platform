@@ -15,7 +15,7 @@ import { amountToUnits, canChat, canConnect, canEdit, chatKey, credits, current,
 import type { Agent, AgentConfig, ChatAttachment, Citation, Message, Provider, Run, TemplateId, Tenant } from './domain'
 const defaultSample = (agent: Agent) => templates[current(agent).template].sample
 interface RunResult { run: Run; message: string; duplicate: boolean }
-import { AgentAvatar, Button, Empty, Field, Modal, Notice, PageTitle, PersonAvatar, Status, Switch } from './ui'
+import { AgentAvatar, Button, Empty, Field, Modal, Notice, PageTitle, PersonAvatar, PortraitImage, Status, Switch } from './ui'
 
 function providerMode(tenant: Tenant, provider: Provider) {
   const mode = provider === 'managed' ? tenant.managedMode :
@@ -64,7 +64,7 @@ function AgentDirectory() {
       const config = current(agent)
       const template = templates[config.template]
       return <article key={agent.id} className="agent-card surface">
-        <div className={`agent-card-art tone-${template.color}`}><span className="agent-card-template">{config.template === 'blank' ? 'Custom agent' : template.title}</span><span className="agent-card-ai">AI teammate</span><img src={`/art/${config.art}-portrait.webp`} alt=""/></div>
+        <div className={`agent-card-art tone-${template.color}`}><span className="agent-card-template">{config.template === 'blank' ? 'Custom agent' : template.title}</span><span className="agent-card-ai">AI teammate</span><PortraitImage agent={agent} art={config.art}/></div>
         <div className="agent-card-content"><div className="agent-card-name"><h2>{config.name || 'Untitled agent'}</h2><Status value={providerNeedsReconnect(tenant, agent) ? 'Needs reconnect' : agent.state}/></div><p>{config.job || 'Job not yet set'}</p>
           <div className="agent-card-footer"><Button onClick={() => move('agents', agent.id)}>{canEdit(person, agent) ? 'Manage' : 'View'}<ChevronRight size={15}/></Button>
             {agent.state !== 'Draft' && canChat(person, agent) && <Button variant="ghost" aria-label={'Chat with ' + config.name} onClick={() => move('chat', agent.id)}><MessageSquare size={15}/>Chat</Button>}</div>
@@ -164,7 +164,7 @@ function Builder({ agent }: { agent: Agent }) {
   </>
   return <>
     <Back label="All agents" onClick={() => move('agents')}/>
-    <div className="surface detail-hero"><AgentAvatar config={config}/><PageTitle title={config.name || 'Untitled agent'} description={config.job || 'Set this agent’s job'} actions={<><Status value={agent.state}/>{agent.currentVersion > 0 && <span className="version-label">v{agent.currentVersion}</span>}</>}/>
+    <div className="surface detail-hero"><AgentAvatar agent={agent} config={config}/><PageTitle title={config.name || 'Untitled agent'} description={config.job || 'Set this agent’s job'} actions={<><Status value={agent.state}/>{agent.currentVersion > 0 && <span className="version-label">v{agent.currentVersion}</span>}</>}/>
       <div className="actions builder-top-actions">
         {agent.state !== 'Draft' && <Button onClick={() => move('chat', agent.id)}><MessageSquare size={15}/>Chat</Button>}
         {agent.state === 'Active' && <Button onClick={() => setDialog('run')}><Play size={15}/>Run now</Button>}
@@ -183,7 +183,7 @@ function Builder({ agent }: { agent: Agent }) {
           <div className="panel-heading"><h2>Job and instructions</h2><p>Describe what the agent should do, which tools it may use, and when it should ask a person.</p></div>
           <div className="form-grid"><Field label="Agent name"><input value={config.name} maxLength={50} placeholder="e.g. Atlas" onChange={event => patch('name', event.target.value)}/></Field><Field label="Job title"><input value={config.job} maxLength={100} placeholder="e.g. Inbound sales assistant" onChange={event => patch('job', event.target.value)}/></Field></div>
           <Field label="Job instructions"><textarea rows={7} value={config.instructions} maxLength={5000} placeholder="When a new inquiry arrives…" onChange={event => patch('instructions', event.target.value)}/></Field>
-          <HeroPortraitPicker value={config.art} onChange={hero => patch('art', hero)}/>
+          <HeroPortraitPicker agent={agent} value={config.art} onChange={hero => patch('art', hero)}/>
         </>}
         {activeTab === 'tools' && <>
           <div className="panel-heading"><h2>Tools and triggers</h2><p>Choose the app actions and events to include in this agent’s draft.</p></div>

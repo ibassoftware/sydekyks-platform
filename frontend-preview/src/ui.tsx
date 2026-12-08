@@ -3,7 +3,7 @@ import type { ButtonHTMLAttributes, ReactNode } from 'react'
 import { ArrowRight, CircleAlert, X } from 'lucide-react'
 import { AppContext } from './context'
 import { current, templates } from './domain'
-import type { Agent, AgentConfig, Person, RunStatus } from './domain'
+import type { Agent, AgentConfig, Art, Person, RunStatus } from './domain'
 
 export function Button({ className = '', variant = 'secondary', type = 'button', ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'secondary' | 'ghost' | 'danger' }) {
   return <button type={type} className={`button button-${variant} ${className}`} {...props} />
@@ -22,11 +22,19 @@ export function PersonAvatar({ person, small = false }: { person: Person; small?
   return <span aria-hidden="true" className={`person-avatar tone-${person.color} ${small ? 'avatar-small' : ''}`}>{person.name.split(' ').slice(0, 2).map(part => part[0]).join('').toUpperCase()}</span>
 }
 
+export function PortraitImage({ agent, art = 'rivet', size }: { agent?: Agent; art?: Art; size?: number }) {
+  const preset = `/art/${art}-portrait.webp`
+  const src = agent?.customPortrait ? '/api/agent-portraits/' + encodeURIComponent(agent.customPortrait) : preset
+  return <img key={src} src={src} alt="" width={size} height={size} onError={event => {
+    if (event.currentTarget.getAttribute('src') !== preset) event.currentTarget.src = preset
+  }}/>
+}
+
 export function AgentAvatar({ agent, config, small = false, label = true }: { agent?: Agent; config?: AgentConfig; small?: boolean; label?: boolean }) {
   const value = config ?? (agent ? current(agent) : undefined)
   const tone = value ? templates[value.template].color : 'blue'
   return <span className={`agent-avatar tone-${tone} ${small ? 'avatar-small' : ''}`}>
-    <img alt="" src={`/art/${value?.art ?? 'rivet'}-portrait.webp`} />
+    <PortraitImage agent={agent} art={value?.art}/>
     {label && <span className="ai-label">AI</span>}
   </span>
 }
