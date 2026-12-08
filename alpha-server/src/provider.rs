@@ -49,6 +49,10 @@ pub struct Config {
     #[serde(default)]
     pub odoo_allowed_origins: Vec<String>,
     #[serde(default)]
+    pub odoo_agt_workspaces: Vec<String>,
+    #[serde(default)]
+    pub odoo_retail_microusd: std::collections::HashMap<String, u32>,
+    #[serde(default)]
     pub odoo_vendor_gl_rules:
         std::collections::HashMap<String, std::collections::HashMap<String, String>>,
 }

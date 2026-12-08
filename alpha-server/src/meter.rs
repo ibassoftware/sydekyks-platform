@@ -104,6 +104,17 @@ impl SandboxPrice {
         }
     }
 
+    pub fn native_odoo(retail_microusd: u32) -> Self {
+        Self {
+            version: "native-odoo-workspace-v1".into(),
+            list_microusd: None,
+            retail_microusd: u64::from(retail_microusd),
+            retail_microusd_per_credit: 300_000,
+            executed: false,
+            icypeas: None,
+        }
+    }
+
     pub fn icypeas(unit_microusd: u32, hundredths_per_result: u32, results: u32) -> Self {
         let supplier =
             u64::from(unit_microusd) * u64::from(hundredths_per_result) * u64::from(results);
@@ -377,6 +388,14 @@ impl Quote {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn native_odoo_uses_the_configured_retail_fee() {
+        let fee = SandboxPrice::native_odoo(3_000);
+        assert_eq!(units(fee.unit_cost().unwrap()), Some(1));
+        assert_eq!(display_credits(fee.unit_cost().unwrap()), 0.01);
+        assert!(!fee.executed);
+    }
+
     fn time(text: &str) -> DateTime<Utc> {
         text.parse().unwrap()
     }

@@ -173,6 +173,7 @@ function RunReceipt({ run }: { run: Run }) {
             <div><strong>{step.tool}</strong><span>{step.status} · {(step.elapsedMs / 1000).toLocaleString(undefined, { maximumFractionDigits: 1 })} s</span></div>
             {!!step.files?.length && <small>Files · {step.files.join(', ')}</small>}
             {step.appPrice?.icypeas && step.appPrice.executed && <small>{(step.appPrice.icypeas.hundredthsPerResult * step.appPrice.icypeas.results / 100).toLocaleString()} Icypeas credits · {usageCredits(toolCredits(step.appPrice))} workspace Credits</small>}
+            {step.appPrice?.version === 'native-odoo-workspace-v1' && step.appPrice.executed && <small>iBAS connector · {usageCredits(toolCredits(step.appPrice))} workspace Credits</small>}
             {step.logId && <small>Receipt · {step.logId}</small>}
           </li>)}</ol>
         </section>}

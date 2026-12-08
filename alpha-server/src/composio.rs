@@ -100,6 +100,7 @@ pub async fn page(
         let items: Vec<_> = if q.kind == "tools" {
             crate::odoo::Operation::ALL
                 .into_iter()
+                .filter(|op| op.available(&app, &workspace))
                 .map(|op| op.row())
                 .collect()
         } else {

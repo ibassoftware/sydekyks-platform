@@ -165,6 +165,7 @@ impl Runtime<'_> {
             }
             let allowed: Vec<_> = crate::odoo::Operation::ALL
                 .into_iter()
+                .filter(|op| op.available(self.app, self.workspace))
                 .filter(|op| granted(agent, crate::odoo::APP, op.slug()))
                 .filter(|op| requested.is_none_or(|slug| slug == op.slug()))
                 .map(|op| json!({"tool":op.slug(),"name":op.name(),"input_schema":op.schema()}))
@@ -630,14 +631,24 @@ mod tests {
 
 impl Runtime<'_> {
     async fn use_odoo(&self, slug: &str, args: &Value) -> std::result::Result<String, End> {
-        let Some(operation) = crate::odoo::Operation::from_slug(slug) else {
+        let Some(operation) = crate::odoo::Operation::from_slug(slug)
+            .filter(|op| op.available(self.app, self.workspace))
+        else {
             return Ok("Choose an iBAS tool published for this agent.".into());
         };
+        let price = self
+            .app
+            .config
+            .odoo_retail_microusd
+            .get(self.workspace)
+            .copied()
+            .filter(|rate| *rate > 0)
+            .map(SandboxPrice::native_odoo);
         let started = Instant::now();
         self.begin_step(
             &format!("App tool · iBAS · {}", operation.name()),
             0,
-            None,
+            price,
             vec![],
         )
         .await?;
@@ -687,6 +698,10 @@ impl Runtime<'_> {
                         .await
                         .map(|response| response.to_string())
                 }
+                Some(connection) if operation.agt_specific() => connection
+                    .read_agt_record(self.app, self.workspace, operation, args)
+                    .await
+                    .map(|response| response.to_string()),
                 Some(connection) => {
                     match operation.prepare(args, &ws.timezone, connection.company_id()) {
                         Ok(request) => connection
@@ -704,16 +719,13 @@ impl Runtime<'_> {
             Err(Error::forbidden())
         };
         tx.commit().await.map_err(Error::from)?;
+        let completed = result.is_ok();
         self.receipt(
-            if result.is_ok() {
-                "Completed"
-            } else {
-                "Blocked"
-            },
+            if completed { "Completed" } else { "Blocked" },
             started,
             None,
             None,
-            false,
+            completed,
             &[],
         )
         .await?;

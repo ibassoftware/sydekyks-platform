@@ -1,6 +1,7 @@
 //! Tenant-scoped Odoo 11 JSON-RPC with explicit, bounded business operations.
 pub(crate) mod actions;
 pub(crate) mod bills;
+mod records;
 use crate::{
     App, auth, db,
     error::{Error, Result},
@@ -587,11 +588,14 @@ pub enum Operation {
     Suppliers,
     VendorBills,
     VendorAccount,
+    ServiceHistory,
+    DeliveryBilling,
+    Receivable,
     PrepareLeads,
     PrepareDraftBill,
 }
 impl Operation {
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 12] = [
         Self::Contacts,
         Self::Quotes,
         Self::Pipeline,
@@ -599,6 +603,9 @@ impl Operation {
         Self::Suppliers,
         Self::VendorBills,
         Self::VendorAccount,
+        Self::ServiceHistory,
+        Self::DeliveryBilling,
+        Self::Receivable,
         Self::PrepareLeads,
         Self::PrepareDraftBill,
     ];
@@ -607,6 +614,22 @@ impl Operation {
         Self::ALL
             .into_iter()
             .find(|operation| operation.slug() == slug)
+    }
+
+    pub fn agt_specific(self) -> bool {
+        matches!(
+            self,
+            Self::ServiceHistory | Self::DeliveryBilling | Self::Receivable
+        )
+    }
+
+    pub fn available(self, app: &App, workspace: &str) -> bool {
+        !self.agt_specific()
+            || app
+                .config
+                .odoo_agt_workspaces
+                .iter()
+                .any(|id| id == workspace)
     }
 
     pub fn slug(self) -> &'static str {
@@ -618,6 +641,9 @@ impl Operation {
             Self::Suppliers => "find_suppliers",
             Self::VendorBills => "find_vendor_bills",
             Self::VendorAccount => "resolve_vendor_bill_account",
+            Self::ServiceHistory => "service_history",
+            Self::DeliveryBilling => "review_delivery_billing",
+            Self::Receivable => "review_receivable",
             Self::PrepareLeads => actions::TOOL,
             Self::PrepareDraftBill => bills::TOOL,
         }
@@ -632,6 +658,9 @@ impl Operation {
             Self::Suppliers => "Find iBAS suppliers",
             Self::VendorBills => "Find iBAS vendor bills by reference",
             Self::VendorAccount => "Resolve an approved vendor bill account",
+            Self::ServiceHistory => "Read an AGT job and its service reports",
+            Self::DeliveryBilling => "Review AGT delivery billing",
+            Self::Receivable => "Review an AGT customer receivable",
             Self::PrepareLeads => "Prepare iBAS leads for confirmation",
             Self::PrepareDraftBill => "Prepare iBAS draft vendor bill for confirmation",
         }
@@ -650,6 +679,15 @@ impl Operation {
             Self::Suppliers => "Find supplier companies by name in the connected company.",
             Self::VendorBills => "Find bills for a supplier and an exact invoice reference.",
             Self::VendorAccount => "Resolve the line account for a use case mapped by Finance.",
+            Self::ServiceHistory => {
+                "Find a completed job, its service reports, fitted parts, and documented recommendations."
+            }
+            Self::DeliveryBilling => {
+                "Check a completed delivery, the originating order and the matching customer invoices."
+            }
+            Self::Receivable => {
+                "Check a customer invoice and its current outstanding balance, comparing the original due date to a supplied date."
+            }
             Self::PrepareLeads => {
                 "Show the selected leads in chat so the requester can review and save them in iBAS."
             }
@@ -693,6 +731,14 @@ impl Operation {
             Self::VendorAccount => (
                 json!({"rule":{"type":"string","description":"The exact Finance-approved rule key specified in the agent instructions."}}),
                 json!(["rule"]),
+            ),
+            Self::ServiceHistory | Self::DeliveryBilling => (
+                json!({"reference":{"type":"string","minLength":2,"maxLength":90,"description":"Exact job order or delivery reference."}}),
+                json!(["reference"]),
+            ),
+            Self::Receivable => (
+                json!({"reference":{"type":"string","minLength":2,"maxLength":90,"description":"Exact customer invoice number, with any prefix."},"as_of":date}),
+                json!(["reference", "as_of"]),
             ),
             Self::PrepareLeads | Self::PrepareDraftBill => unreachable!(),
         };
@@ -834,6 +880,9 @@ impl Operation {
                 )
             }
             Self::VendorAccount => return Err(Error::bad("Choose an approved Finance rule.")),
+            Self::ServiceHistory | Self::DeliveryBilling | Self::Receivable => {
+                return Err(Error::bad("Choose the matching AGT record review."));
+            }
             Self::PrepareLeads | Self::PrepareDraftBill => {
                 return Err(Error::bad("Prepare the record for chat confirmation."));
             }
