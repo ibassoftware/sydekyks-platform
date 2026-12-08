@@ -126,13 +126,13 @@ impl Reader<'_> {
                 &["name", "state", "customer_id", "equipment_id"],
             )
             .await?;
+        // Verified parent IDs and the integration user's record rules scope
+        // these child reads. A repeated multi-level domain makes Odoo 11
+        // expand the hierarchy before it applies the exact parent ID filter.
         let mut reports = self
             .search(
                 "asiaglobal.service_report",
-                json!([
-                    ["jo_id", "=", job["id"]],
-                    ["jo_id.customer_id.company_id", "=", self.company]
-                ]),
+                json!([["jo_id", "=", job["id"]]]),
                 &["name", "visit_date", "recommendation", "service_rendered"],
                 6,
             )
@@ -148,14 +148,7 @@ impl Reader<'_> {
             let mut parts = self
                 .search(
                     "asiaglobal.service_report_parts",
-                    json!([
-                        ["service_report", "=", report["id"]],
-                        [
-                            "service_report.jo_id.customer_id.company_id",
-                            "=",
-                            self.company
-                        ]
-                    ]),
+                    json!([["service_report", "=", report["id"]]]),
                     &["description", "product_qty"],
                     11,
                 )
